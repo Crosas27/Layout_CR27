@@ -103,17 +103,7 @@ export function renderWorkspace(project, wall, history) {
     renderCutList(model)
     renderOpeningReport(model)
     const count = model.openingAnalysis.filter((o) => o.warnings.length).length
-    const overlaps = wall.openings.some((o, i) =>
-      wall.openings
-        .slice(i + 1)
-        .some(
-          (b) =>
-            o.start < b.start + b.width &&
-            o.start + o.width > b.start &&
-            o.bottom < b.bottom + b.height &&
-            o.bottom + o.height > b.bottom,
-        ),
-    )
+    const overlaps = model.openingAnalysis.some((o) => o.overlapWarnings.length)
     if (count || overlaps) {
       $('wallWarnings').innerHTML =
         `<div class="warning">${count ? `${count} opening(s) need jamb clearance review.` : ''}${overlaps ? ' Overlapping openings: review combined cuts before fabrication.' : ''}</div>`

@@ -1,5 +1,6 @@
 import { clampNum, findNearest } from '../layout/layoutMath.js'
 import { formatInches } from '../utils/formatter.js'
+import { openingOverlapWarnings } from './openingValidation.js'
 const EDGE_TOLERANCE = 0.5
 const RIB_MIN_CLEARANCE = 6
 export function analyzeOpenings(openings, panels, seams, ribs, wallLength) {
@@ -123,6 +124,7 @@ export function analyzeOpenings(openings, panels, seams, ribs, wallLength) {
 
       intersectingPanels,
       warnings,
+      overlapWarnings: openingOverlapWarnings(openings, index),
     }
   })
 }
@@ -157,6 +159,7 @@ export function buildPanelOpeningCuts(openingAnalysis) {
         touchesRightEdge: cut.touchesRightEdge,
         fullPanelCut: cut.fullPanelCut,
         cutType: cut.cutType,
+        overlapWarnings: opening.overlapWarnings,
       })
     })
   })

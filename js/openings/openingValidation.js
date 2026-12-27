@@ -56,3 +56,12 @@ export function openingOverlaps(o, others) {
       o.bottom + o.height > b.bottom,
   )
 }
+
+/* Shared warning text: opening numbers match the layout and fabrication reports. */
+export function openingOverlapWarnings(openings, index) {
+  return openings.flatMap((other, j) =>
+    j !== index && openingOverlaps(openings[index], [other])
+      ? [`Overlaps opening ${j + 1}. Review combined cuts before fabrication.`]
+      : [],
+  )
+}

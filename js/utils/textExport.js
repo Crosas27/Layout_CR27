@@ -12,6 +12,14 @@ export function buildTextSummary(model, jobName = '', wallName = '') {
     '',
     'PANEL HEIGHTS (PANEL STOPS)',
   ]
+  // Keep the warning ahead of any cut instructions for field use.
+  if (model.openingAnalysis.some((o) => o.overlapWarnings.length))
+    lines.splice(
+      lines.length - 1,
+      0,
+      'WARNING: Overlapping openings — review combined cuts before fabrication.',
+      '',
+    )
   for (const p of model.gableCuts || model.panelCuts) {
     lines.push(
       `${String(p.panel).padStart(2, '0')}  ${fmt(p.leftStopHeight)} → ${fmt(p.rightStopHeight)} · width ${fmt(p.width)}`,
@@ -29,7 +37,7 @@ export function buildTextSummary(model, jobName = '', wallName = '') {
     lines.push(
       `${o.id}: start ${fmt(o.start)} · ${fmt(o.width)} × ${fmt(o.height)} · sill ${fmt(o.bottom)}`,
     )
-    lines.push(...o.warnings.map((w) => `WARNING: ${w}`))
+    lines.push(...[...o.warnings, ...o.overlapWarnings].map((w) => `WARNING: ${w}`))
   }
   return lines.filter((x) => x !== undefined).join('\n')
 }

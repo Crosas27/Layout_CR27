@@ -61,7 +61,7 @@ Migration runs at the **same origin** as the old app. For another host or device
 
 A blocked/corrupt store or quota error is visible. Failed saves are never labeled saved. If loading existing data fails, automatic saving is disabled for that session to preserve the original store; temporary edits can still be exported.
 
-Openings may overlap intentionally, with a visible warning. Deleting walls/openings is reversible through session undo. Geometry changes that strand openings retain their data for editing but suppress drawing/cut outputs until corrected.
+Openings may overlap intentionally, with warnings in the wall, opening and panel reports, and copied/downloaded/printed fabrication sheets. Editing an opening preserves exact values in untouched measurement fields, even when the displayed tape-measure label is rounded to ⅛″. Saved wall and Quick Layout offsets must be zero or greater and strictly below panel coverage; invalid legacy offsets remain editable but suppress fabrication output until corrected. Deleting walls/openings is reversible through session undo. Geometry changes that strand openings retain their data for editing but suppress drawing/cut outputs until corrected.
 
 ## Before merging / field use
 

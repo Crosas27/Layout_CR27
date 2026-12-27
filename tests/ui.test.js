@@ -339,3 +339,113 @@ test('single slope is available in both wall selectors, renders without a ridge 
   reloaded.storage.close()
   reopened.window.close()
 })
+
+test('editing an opening preserves every untouched exact dimension, including after reload', async () => {
+  const db = new IDBFactory(),
+    dom = setup(db)
+  const precise = {
+    id: 'opening-exact',
+    name: 'Door',
+    start: 42.0625,
+    width: 36.0625,
+    bottom: 12.0625,
+    height: 84.0625,
+  }
+  const fixture = structuredClone(saved)
+  fixture.walls[0].openings = [precise]
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  const opening = () => app.getWorkspace().projects[0].walls[0].openings[0]
+  document.querySelector('[data-edit-opening]').click()
+  assert.equal($('openingStart').value, '3\' 6 1/8"')
+  $('openingName').value = 'Renamed door'
+  save()
+  assert.deepEqual(opening(), { ...precise, name: 'Renamed door' })
+  document.querySelector('[data-edit-opening]').click()
+  $('openingWidth').value = '38"'
+  save()
+  const expected = { ...precise, name: 'Renamed door', width: 38 }
+  assert.deepEqual(opening(), expected)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+  const refreshed = setup(db),
+    reloaded = await initApp()
+  assert.deepEqual(reloaded.getWorkspace().projects[0].walls[0].openings[0], expected)
+  reloaded.storage.close()
+  refreshed.window.close()
+})
+
+test('legacy invalid offsets stay editable but suppress all cuts until corrected', async () => {
+  const dom = setup()
+  const fixture = structuredClone(saved)
+  fixture.walls[0].startOffset = '40"'
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  const wall = () => app.getWorkspace().projects[0].walls[0]
+  assert.equal(wall().startOffset, '40"')
+  assert.match($('drawingEmpty').textContent, /less than the panel coverage/)
+  assert.equal($('cutList').textContent, '')
+  for (const id of ['copyTextBtn', 'downloadCutsBtn', 'printBtn']) assert.ok($(id).disabled)
+  click('editWallBtn')
+  $('startOffset').value = '36"'
+  save()
+  assert.match($('editorError').textContent, /less than the panel coverage/)
+  assert.equal(wall().startOffset, '40"')
+  $('startOffset').value = '4"'
+  save()
+  assert.equal(wall().startOffset, '4"')
+  assert.match($('panelSummary').textContent, /Start rip: 2' 8"/)
+  assert.match($('panelSummary').textContent, /Offset: 4"/)
+  assert.ok(!$('downloadCutsBtn').disabled)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('overlap warnings appear in the wall, opening report, panel inspector and copied text', async () => {
+  const dom = setup()
+  const fixture = structuredClone(saved)
+  fixture.walls[0].openings = [
+    { id: 'a', name: 'First', start: 6, width: 36, bottom: 0, height: 84 },
+    { id: 'b', name: 'Second', start: 30, width: 36, bottom: 0, height: 84 },
+  ]
+  let copied = ''
+  Object.defineProperty(window.navigator, 'clipboard', {
+    value: {
+      writeText: async (text) => {
+        copied = text
+      },
+    },
+  })
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  assert.match($('wallWarnings').textContent, /Overlapping openings/)
+  assert.doesNotMatch($('wallWarnings').textContent, /jamb clearance review/)
+  assert.match($('openingsList').textContent, /Overlaps opening 2/)
+  assert.match($('openingReport').textContent, /Overlaps opening 2/)
+  assert.match($('openingReport').textContent, /Overlaps opening 1/)
+  assert.match($('cutList').textContent, /overlap warning/)
+  document.querySelector('.cut-row[data-panel="1"]').click()
+  assert.match($('inspectorBody').textContent, /Overlaps opening 2/)
+  click('closeInspectorBtn')
+  click('copyTextBtn')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.match(copied, /WARNING: Overlapping openings/)
+  assert.match(copied, /WARNING: Overlaps opening 2/)
+  assert.equal(app.getWorkspace().projects[0].walls[0].openings.length, 2)
+  // Delete the second opening; every warning should disappear rather than linger.
+  document.querySelector('[data-delete-opening="b"]').click()
+  assert.doesNotMatch($('wallWarnings').textContent, /Overlapping openings/)
+  assert.doesNotMatch($('openingReport').textContent, /Overlaps opening/)
+  assert.doesNotMatch($('cutList').textContent, /overlap warning/)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})

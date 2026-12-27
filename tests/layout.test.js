@@ -205,3 +205,62 @@ test('single slopes ignore old hidden ridge values and validate the actual roofl
     /panel stop/,
   )
 })
+
+test('saved walls reject offsets outside the same range as Quick Layout', () => {
+  for (const wall of [
+    side(),
+    gable(),
+    {
+      wallType: 'singleSlope',
+      wallLength: 144,
+      leftEaveHeight: 156,
+      rightEaveHeight: 144,
+      panelCoverage: 36,
+      ribSpacing: 12,
+      startOffset: 0,
+    },
+  ]) {
+    for (const offset of [-1, 36, 40, 72])
+      assert.throws(
+        () => generateLayout({ ...wall, startOffset: offset }),
+        /less than the panel coverage/,
+      )
+    for (const offset of [0, 4, 35.875]) {
+      const model = generateLayout({ ...wall, startOffset: offset })
+      assert.equal(model.startOffset, offset)
+      assert.equal(model.panels[0].leftTrim, offset)
+      assert.equal(model.panels[0].width, 36 - offset)
+    }
+  }
+  assert.throws(
+    () => generateLayout({ ...side(), panelCoverage: 24, startOffset: 24 }),
+    /less than the panel coverage/,
+  )
+})
+
+test('overlap warnings survive fabrication export without changing opening coordinates', () => {
+  const openings = [
+    { start: 6, width: 36, bottom: 0, height: 84 },
+    { start: 30, width: 36, bottom: 0, height: 84 },
+    { start: 66, width: 36, bottom: 0, height: 84 }, // touching edges do not overlap
+    { start: 6, width: 36, bottom: 84, height: 30 }, // touching vertically
+  ]
+  const model = generateLayout({ ...side(), openings })
+  assert.deepEqual(model.openings, openings)
+  assert.deepEqual(
+    model.openingAnalysis.map((o) => o.warnings),
+    [[], [], [], []],
+  )
+  assert.match(model.openingAnalysis[0].overlapWarnings.join(' '), /Overlaps opening 2/)
+  assert.match(model.openingAnalysis[1].overlapWarnings.join(' '), /Overlaps opening 1/)
+  assert.deepEqual(model.openingAnalysis[2].overlapWarnings, [])
+  assert.deepEqual(model.openingAnalysis[3].overlapWarnings, [])
+  const out = buildTextSummary(model)
+  assert.ok(out.indexOf('WARNING: Overlapping openings') < out.indexOf('PANEL HEIGHTS'))
+  assert.match(out, /WARNING: Overlaps opening 2/)
+  assert.match(out, /WARNING: Overlaps opening 1/)
+  assert.doesNotMatch(
+    buildTextSummary(generateLayout({ ...side(), openings: [openings[0], openings[2]] })),
+    /Overlapping openings|Overlaps opening/,
+  )
+})
