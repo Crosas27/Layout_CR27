@@ -1,7 +1,7 @@
 import { $, show, escapeHTML as esc } from './dom.js'
 import { wallConfig } from '../walls/wallModel.js'
 import { generateLayout } from '../layout/layoutEngine.js'
-import { formatToField as fmt } from '../utils/formatter.js'
+import { formatToField as fmt, formatInches } from '../utils/formatter.js'
 import { parseMeasurement } from '../utils/measurementParser.js'
 import { renderWall } from '../render/wallRenderer.js'
 import { renderSummary } from '../render/summaryRenderer.js'
@@ -86,6 +86,16 @@ export function renderWorkspace(project, wall, history) {
     $('wallMeta').textContent +=
       ` · ${fmt(config.leftEaveHeight)} → ${fmt(config.rightEaveHeight)} · ${Number(pitch.toFixed(3))}:12`
   }
+  const validOffset =
+    Number.isFinite(config.startOffset) &&
+    Number.isFinite(config.panelCoverage) &&
+    config.panelCoverage > 0 &&
+    config.startOffset >= 0 &&
+    config.startOffset < config.panelCoverage
+  $('activeOffset').textContent = validOffset
+    ? `Start offset · ${formatInches(config.startOffset)}`
+    : 'Start offset · Review'
+  $('activeOffset').classList.toggle('offset-invalid', !validOffset)
   $('openingCount').textContent = wall.openings.length
   $('undoBtn').disabled = !history.canUndo
   $('redoBtn').disabled = !history.canRedo

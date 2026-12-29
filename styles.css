@@ -496,11 +496,6 @@ textarea {
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
-.history-buttons {
-  display: flex;
-  gap: 8px;
-  margin-right: auto;
-}
 .drawing-card {
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -512,6 +507,28 @@ textarea {
   justify-content: space-between;
   gap: 14px;
   padding: 12px 16px 0;
+}
+.drawing-heading-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.drawing-heading-title .eyebrow {
+  margin: 0;
+}
+.drawing-offset {
+  font:
+    600 13px/1.35 ui-monospace,
+    monospace;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.drawing-offset.offset-invalid {
+  color: var(--warn);
+}
+.wall-toolbar #undoBtn {
+  flex-shrink: 0;
 }
 .drawing-heading .muted {
   font-size: 12px;
@@ -573,12 +590,6 @@ textarea {
   background: var(--surface);
   box-shadow: var(--shadow);
   z-index: 5;
-}
-.wall-more-actions .history-buttons {
-  margin: 0;
-}
-.wall-more-actions .history-buttons button {
-  flex: 1;
 }
 .drawing-hint {
   padding: 0 16px 10px;
@@ -977,8 +988,13 @@ html.page-keypad-open {
     600 18px ui-monospace,
     monospace;
 }
+.keyboard-grid [data-action='clear'] {
+  min-width: 0;
+  padding: 8px 4px;
+  font-size: 15px;
+}
 .keyboard-grid .key-confirm {
-  grid-column: 2/5;
+  grid-column: 3/5;
   background: var(--blue-soft);
 }
 /* Keep every keypad row inside the modal, not fixed behind its clipped edge. */
@@ -1188,9 +1204,6 @@ svg text {
   .wall-toolbar button {
     padding: 8px 12px;
     font-size: 12px;
-  }
-  .history-buttons {
-    width: 100%;
   }
   .drawing-heading {
     padding: 4px 10px 0;
@@ -1660,4 +1673,45 @@ svg text {
 }
 .wall-layout-options .layout-explanation {
   margin: 8px 0 0;
+}
+
+/* FIELD CONTRAST — clearer screen controls in both existing themes. */
+@media screen {
+  :root {
+    --control-line: #6e7d8c;
+    --muted: #394956;
+    --warn: #6d3c08;
+  }
+  :root[data-theme='dark'] {
+    --control-line: #8796a7;
+    --muted: #c8d2de;
+    --warn: #ffe5b5;
+  }
+  input,
+  select,
+  textarea,
+  button,
+  .object-card,
+  .wall-more summary {
+    border-color: var(--control-line);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--blue);
+  }
+  .primary,
+  button:hover {
+    border-color: var(--blue);
+  }
+  .drawing-controls [aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1px var(--blue);
+  }
+  .warning,
+  .warning-details {
+    font-weight: 600;
+  }
 }

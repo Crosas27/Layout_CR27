@@ -93,6 +93,14 @@ export function setupMeasurementKeyboard() {
       return
     }
     const input = active
+    if (button.dataset.action === 'clear') {
+      if (input.value.length) {
+        input.setRangeText('', 0, input.value.length, 'end')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      update()
+      return
+    }
     let start = input.selectionStart ?? input.value.length,
       end = input.selectionEnd ?? start
     if (button.dataset.action === 'backspace' && start === end) start = Math.max(0, start - 1)

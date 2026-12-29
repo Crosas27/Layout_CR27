@@ -1,5 +1,5 @@
 /* Generated with node scripts/update-cache.mjs after shell changes. */
-const CACHE = "cr27-bdd9133bb177"
+const CACHE = "cr27-838195e86dd8"
 const SHELL = [
   "./app.js",
   "./assets/icon-192.png",

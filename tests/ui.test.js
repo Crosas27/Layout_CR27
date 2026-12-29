@@ -390,6 +390,8 @@ test('legacy invalid offsets stay editable but suppress all cuts until corrected
   document.querySelector('[data-wall]').click()
   const wall = () => app.getWorkspace().projects[0].walls[0]
   assert.equal(wall().startOffset, '40"')
+  assert.equal($('activeOffset').textContent, 'Start offset · Review')
+  assert.ok($('activeOffset').classList.contains('offset-invalid'))
   assert.match($('drawingEmpty').textContent, /less than the panel coverage/)
   assert.equal($('cutList').textContent, '')
   for (const id of ['copyTextBtn', 'downloadCutsBtn', 'printBtn']) assert.ok($(id).disabled)
@@ -401,6 +403,8 @@ test('legacy invalid offsets stay editable but suppress all cuts until corrected
   $('startOffset').value = '4"'
   save()
   assert.equal(wall().startOffset, '4"')
+  assert.equal($('activeOffset').textContent, 'Start offset · 4"')
+  assert.ok(!$('activeOffset').classList.contains('offset-invalid'))
   assert.match($('panelSummary').textContent, /Start rip: 2' 8"/)
   assert.match($('panelSummary').textContent, /Offset: 4"/)
   assert.ok(!$('downloadCutsBtn').disabled)
@@ -748,6 +752,10 @@ test('touch-style release enters Quick Layout values without a compatibility cli
   assert.equal(input.value, "50'")
   assert.equal(events, 3)
   assert.equal($('quickTotal').textContent, '17')
+  keypad.querySelector('[data-action="clear"]').click()
+  assert.equal(input.value, '')
+  assert.equal(events, 4)
+  assert.ok($('quickResults').classList.contains('hidden'))
   assert.ok(!keypad.classList.contains('hidden'))
   $('quickTitle').dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true }))
   assert.ok(keypad.classList.contains('hidden'))
@@ -856,6 +864,110 @@ test('saved-wall matching uses actual profile coverage, handles invalid drafts a
   assert.equal(wall.leftEaveHeight, "16'")
   assert.equal(wall.rightEaveHeight, "13'")
   assert.equal(wall.wallLength, '112"')
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('Undo is directly accessible and the active offset follows save, matched ends, undo, redo and wall navigation across tabs', async () => {
+  const dom = setup(),
+    fixture = structuredClone(saved)
+  fixture.walls[0].wallLength = "10'"
+  fixture.walls[1].startOffset = '4"'
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  assert.ok($('undoBtn').closest('.wall-toolbar'))
+  assert.equal($('undoBtn').closest('details'), null)
+  assert.ok($('redoBtn').closest('details'))
+  assert.ok($('undoBtn').disabled)
+  assert.equal($('activeOffset').textContent, 'Start offset · 0"')
+  click('editWallBtn')
+  click('matchEndsBtn')
+  save()
+  assert.equal($('activeOffset').textContent, 'Start offset · 12"')
+  assert.ok(!$('undoBtn').disabled)
+  click('cutsTabButton')
+  assert.equal($('activeOffset').textContent, 'Start offset · 12"')
+  assert.ok(!$('cutsTab').classList.contains('hidden'))
+  click('undoBtn')
+  assert.equal($('activeOffset').textContent, 'Start offset · 0"')
+  assert.ok($('undoBtn').disabled)
+  assert.ok(!$('redoBtn').disabled)
+  click('redoBtn')
+  assert.equal($('activeOffset').textContent, 'Start offset · 12"')
+  click('openingsTabButton')
+  assert.equal($('activeOffset').textContent, 'Start offset · 12"')
+  click('backProjectBtn')
+  document.querySelectorAll('[data-wall]')[1].click()
+  assert.equal($('activeOffset').textContent, 'Start offset · 4"')
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('Clear replaces only the active measurement once and keeps the keypad open', async () => {
+  const dom = setup()
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(saved))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  click('editWallBtn')
+  const width = $('wallLength'),
+    height = $('wallHeight'),
+    keypad = $('measurementKeyboard')
+  const previousHeight = height.value
+  width.focus()
+  width.setSelectionRange(0, 1)
+  let changes = 0
+  width.addEventListener('input', () => changes++)
+  const clear = keypad.querySelector('[data-action="clear"]')
+  const pointer = (type, id, y = 100) => {
+    const e = new dom.window.MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100,
+      clientY: y,
+    })
+    Object.defineProperties(e, {
+      pointerType: { value: 'touch' },
+      pointerId: { value: id },
+      isPrimary: { value: true },
+    })
+    clear.dispatchEvent(e)
+  }
+  const compatibilityClick = () =>
+    clear.dispatchEvent(
+      new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+    )
+  pointer('pointerdown', 1)
+  pointer('pointerup', 1)
+  compatibilityClick()
+  assert.equal(width.value, '')
+  assert.equal(height.value, previousHeight)
+  assert.equal(changes, 1)
+  assert.equal($('measurementDisplay').textContent, '')
+  assert.equal(width.nextElementSibling.textContent, '')
+  assert.ok(!keypad.classList.contains('hidden'))
+  assert.equal(document.activeElement, width)
+  clear.click()
+  assert.equal(changes, 1)
+  keypad.querySelector('[data-key="5"]').click()
+  assert.equal(width.value, '5')
+  assert.equal(changes, 2)
+  pointer('pointerdown', 2)
+  pointer('pointermove', 2, 130)
+  pointer('pointercancel', 2, 130)
+  compatibilityClick()
+  assert.equal(width.value, '5')
+  assert.equal(changes, 2)
+  clear.click()
+  assert.equal(width.value, '')
+  assert.equal(changes, 3)
+  keypad.querySelector('[data-action="confirm"]').click()
+  assert.ok(keypad.classList.contains('hidden'))
+  click('cancelEditorBtn')
   await app.whenSaved()
   app.storage.close()
   dom.window.close()

@@ -165,13 +165,11 @@
         </div>
         <div class="wall-toolbar">
           <button id="addOpeningBtn" class="primary">＋ Add opening</button>
+          <button id="undoBtn" aria-label="Undo last change">↶ Undo</button>
           <details class="wall-more">
             <summary>Wall actions</summary>
             <div class="wall-more-actions">
-              <div class="history-buttons">
-                <button id="undoBtn" aria-label="Undo last change">↶ Undo</button
-                ><button id="redoBtn" aria-label="Redo last change">↷ Redo</button>
-              </div>
+              <button id="redoBtn" aria-label="Redo last change">↷ Redo</button>
               <button id="duplicateWallBtn">Duplicate</button
               ><button id="deleteWallBtn" class="danger">Delete wall</button>
             </div>
@@ -179,7 +177,10 @@
         </div>
         <div class="drawing-card">
           <div class="drawing-heading">
-            <span class="eyebrow">WALL LAYOUT</span>
+            <div class="drawing-heading-title">
+              <span class="eyebrow">WALL LAYOUT</span>
+              <span id="activeOffset" class="drawing-offset" role="status"></span>
+            </div>
             <div class="drawing-controls" role="group" aria-label="Drawing scale">
               <button id="fitDrawingBtn" aria-pressed="true">Fit</button>
               <button id="detailDrawingBtn" aria-pressed="false">Detail</button>
@@ -320,6 +321,7 @@
         ><button type="button" data-key="0">0</button><button type="button" data-key=".">.</button
         ><button type="button" data-action="backspace" aria-label="Backspace">⌫</button>
         <button type="button" data-key="-">−</button
+        ><button type="button" data-action="clear" aria-label="Clear measurement">Clear</button
         ><button type="button" data-action="confirm" class="key-confirm">Done ✓</button>
       </div>
     </div>
