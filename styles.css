@@ -972,6 +972,7 @@ html.page-keypad-open {
 .keyboard-grid button {
   min-height: 42px;
   padding: 8px;
+  touch-action: manipulation;
   font:
     600 18px ui-monospace,
     monospace;

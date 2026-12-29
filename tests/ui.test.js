@@ -632,3 +632,127 @@ test('Detail restores readable full-width panel labels on a long wall and preser
   app.storage.close()
   dom.window.close()
 })
+
+test('touch keypad keeps wall height active through a transient modal focus change and registers each digit once', async () => {
+  const dom = setup()
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(saved))
+  const app = await initApp()
+  click('newProjectBtn')
+  $('jobName').value = 'Touch height test'
+  save()
+  document.querySelector('[data-wall]').click()
+  click('editWallBtn')
+  const keypad = $('measurementKeyboard'),
+    height = $('wallHeight'),
+    width = $('wallLength')
+  const dialog = $('editorDialog')
+  assert.equal(height.value, '')
+  const pointer = (key, type, id, y = 100) => {
+    const e = new dom.window.MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100,
+      clientY: y,
+    })
+    Object.defineProperties(e, {
+      pointerType: { value: 'touch' },
+      pointerId: { value: id },
+      isPrimary: { value: true },
+    })
+    key.dispatchEvent(e)
+  }
+  // Enter width, then move directly to height with the same keypad open.
+  width.focus()
+  let i = 0
+  const tap = (key) => {
+    const button = [...keypad.querySelectorAll('button')].find(
+      (b) => b.dataset.key === key || b.dataset.action === key,
+    )
+    assert.ok(button)
+    const id = ++i
+    pointer(button, 'pointerdown', id)
+    pointer(button, 'pointerup', id)
+    button.dispatchEvent(
+      new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+    )
+  }
+  tap('5')
+  tap('0')
+  tap("'")
+  assert.equal(width.value, "50'")
+  height.focus()
+  const first = keypad.querySelector('[data-key="1"]')
+  let inputEvents = 0
+  height.addEventListener('input', () => inputEvents++)
+  pointer(first, 'pointerdown', ++i)
+  // Safari can transiently transfer focus back to the modal while a key is pressed.
+  dialog.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }))
+  pointer(first, 'pointerup', i)
+  assert.equal(height.value, '1')
+  assert.equal(inputEvents, 1)
+  assert.ok(!keypad.classList.contains('hidden'))
+  first.dispatchEvent(
+    new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+  )
+  assert.equal(height.value, '1')
+  assert.equal(inputEvents, 1)
+  // A scroll beginning over a key must not append a digit.
+  const nine = keypad.querySelector('[data-key="9"]')
+  pointer(nine, 'pointerdown', ++i)
+  pointer(nine, 'pointermove', i, 130)
+  pointer(nine, 'pointercancel', i, 130)
+  assert.equal(height.value, '1')
+  tap('6')
+  tap("'")
+  assert.equal(height.value, "16'")
+  assert.equal(inputEvents, 3)
+  tap('confirm')
+  assert.ok(keypad.classList.contains('hidden'))
+  height.focus()
+  assert.ok(!keypad.classList.contains('hidden'))
+  tap('confirm')
+  save()
+  const wall = app.getWorkspace().projects.find((p) => p.details.jobName === 'Touch height test')
+    .walls[0]
+  assert.equal(wall.wallLength, "50'")
+  assert.equal(wall.wallHeight, "16'")
+  assert.equal(document.querySelectorAll('.cut-row').length, 17)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('touch-style release enters Quick Layout values without a compatibility click, and outside tap dismisses', async () => {
+  const dom = setup()
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(saved))
+  const app = await initApp()
+  const before = app.getWorkspace()
+  click('quickLayoutBtn')
+  const input = $('quickLength'),
+    keypad = $('measurementKeyboard')
+  input.focus()
+  let events = 0
+  input.addEventListener('input', () => events++)
+  for (const [i, key] of ['5', '0', "'"].entries()) {
+    const button = [...keypad.querySelectorAll('[data-key]')].find((b) => b.dataset.key === key)
+    for (const type of ['pointerdown', 'pointerup']) {
+      const e = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true })
+      Object.defineProperties(e, {
+        pointerType: { value: 'touch' },
+        pointerId: { value: i + 1 },
+        isPrimary: { value: true },
+      })
+      button.dispatchEvent(e)
+    }
+  }
+  assert.equal(input.value, "50'")
+  assert.equal(events, 3)
+  assert.equal($('quickTotal').textContent, '17')
+  assert.ok(!keypad.classList.contains('hidden'))
+  $('quickTitle').dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true }))
+  assert.ok(keypad.classList.contains('hidden'))
+  assert.deepEqual(app.getWorkspace(), before)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
