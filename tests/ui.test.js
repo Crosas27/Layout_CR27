@@ -756,3 +756,107 @@ test('touch-style release enters Quick Layout values without a compatibility cli
   app.storage.close()
   dom.window.close()
 })
+
+test('saved wall Match ends balances a 12-inch end rip to two 24-inch sheets, without moving openings', async () => {
+  const db = new IDBFactory(),
+    dom = setup(db)
+  const fixture = structuredClone(saved)
+  fixture.walls[0].wallLength = "10'"
+  fixture.walls[0].openings = [
+    { id: 'door', name: 'Door', start: 6, width: 36, bottom: 0, height: 84 },
+  ]
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  const wall = () => app.getWorkspace().projects[0].walls[0]
+  const prior = wall()
+  assert.match($('panelSummary').textContent, /End rip: 1'/)
+  click('editWallBtn')
+  assert.match($('wallLayoutPreview').textContent, /4 sheets · Start 36" · End 12"/)
+  click('matchEndsBtn')
+  assert.equal($('startOffset').value, '12"')
+  assert.match($('wallLayoutPreview').textContent, /4 sheets · Start 24" · End 24" · Matched/)
+  assert.deepEqual(wall(), prior)
+  click('cancelEditorBtn')
+  assert.deepEqual(wall(), prior)
+  click('editWallBtn')
+  click('matchEndsBtn')
+  save()
+  assert.equal(wall().startOffset, '12"')
+  assert.deepEqual(wall().openings, prior.openings)
+  const widths = [...document.querySelectorAll('.cut-width')].map((e) => e.textContent)
+  assert.ok(widths[0].endsWith('24"'))
+  assert.ok(widths[3].endsWith('24"'))
+  assert.equal(widths.length, 4)
+  click('undoBtn')
+  assert.deepEqual(wall(), prior)
+  click('redoBtn')
+  assert.equal(wall().startOffset, '12"')
+  click('editWallBtn')
+  click('startFullBtn')
+  assert.equal($('startOffset').value, '0"')
+  assert.match($('wallLayoutPreview').textContent, /Start 36" · End 12"/)
+  $('startOffset').value = '4"'
+  $('startOffset').dispatchEvent(new Event('input', { bubbles: true }))
+  assert.match($('wallLayoutPreview').textContent, /Start 32" · End 16"/)
+  click('matchEndsBtn')
+  save()
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+  const refreshed = setup(db),
+    reloaded = await initApp()
+  assert.equal(reloaded.getWorkspace().projects[0].walls[0].startOffset, '12"')
+  assert.deepEqual(reloaded.getWorkspace().projects[0].walls[0].openings, prior.openings)
+  reloaded.storage.close()
+  refreshed.window.close()
+})
+
+test('saved-wall matching uses actual profile coverage, handles invalid drafts and exact multiples, and never changes wall geometry', async () => {
+  const dom = setup(),
+    fixture = structuredClone(saved)
+  fixture.profile.panelCoverage = '30"'
+  fixture.walls[0].wallType = 'singleSlope'
+  fixture.walls[0].wallLength = '112"'
+  fixture.walls[0].leftEaveHeight = "16'"
+  fixture.walls[0].rightEaveHeight = "13'"
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  click('editWallBtn')
+  assert.match($('wallLayoutPreview').textContent, /Start 30" · End 22"/)
+  const set = (id, value) => {
+    $(id).value = value
+    $(id).dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  set('wallLength', '')
+  assert.ok($('matchEndsBtn').disabled)
+  set('wallLength', '112"')
+  set('startOffset', '40"')
+  assert.ok(!$('matchEndsBtn').disabled)
+  assert.match($('wallLayoutPreview').textContent, /less than the panel coverage/)
+  click('matchEndsBtn')
+  assert.equal($('startOffset').value, '4"')
+  assert.match($('wallLayoutPreview').textContent, /Start 26" · End 26"/)
+  set('wallLength', '120"')
+  click('matchEndsBtn')
+  assert.equal($('startOffset').value, '0"')
+  assert.match($('wallLayoutPreview').textContent, /Start 30" · End 30"/)
+  set('wallLength', '18"')
+  click('matchEndsBtn')
+  assert.match($('wallLayoutPreview').textContent, /1 sheet · Only panel 18"/)
+  set('wallLength', '112"')
+  click('matchEndsBtn')
+  save()
+  const wall = app.getWorkspace().projects[0].walls[0]
+  assert.equal(wall.startOffset, '4"')
+  assert.equal(wall.wallType, 'singleSlope')
+  assert.equal(wall.leftEaveHeight, "16'")
+  assert.equal(wall.rightEaveHeight, "13'")
+  assert.equal(wall.wallLength, '112"')
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})

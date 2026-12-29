@@ -1615,3 +1615,49 @@ svg text {
     background: transparent;
   }
 }
+
+/* Saved-wall panel layout controls: explicit presets plus the manual offset. */
+.wall-layout-options {
+  min-width: 0;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.wall-layout-options legend {
+  font-size: 13px;
+  padding: 0 5px;
+  font-weight: 700;
+}
+.wall-layout-options p {
+  font-size: 12px;
+  margin: 0 0 10px;
+}
+.layout-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.layout-presets button {
+  padding: 8px;
+}
+.wall-layout-options .field-grid {
+  margin-bottom: 8px;
+}
+.wall-layout-preview {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--blue-soft);
+  padding: 10px;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.wall-layout-preview.error {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.wall-layout-options .layout-explanation {
+  margin: 8px 0 0;
+}

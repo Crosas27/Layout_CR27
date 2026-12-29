@@ -128,7 +128,7 @@ export async function initApp() {
     }
   const openWallEditor = () =>
     editor(
-      wallEditor(wall(), (next) => {
+      wallEditor(wall(), project().profile, (next) => {
         const config = wallConfig(next, project().profile),
           errors = validateWallConfig(config)
         if (errors.length) throw new Error(errors.join(' '))
