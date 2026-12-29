@@ -185,6 +185,11 @@
               <button id="detailDrawingBtn" aria-pressed="false">Detail</button>
             </div>
           </div>
+          <div id="drawingInspect" class="drawing-inspect hidden">
+            <label for="panelJump">Panel</label>
+            <select id="panelJump" aria-label="Select panel number"></select>
+            <button id="inspectPanelBtn" type="button">Inspect</button>
+          </div>
           <div id="drawingEmpty" class="empty-state">Set wall dimensions to see your layout.</div>
           <div class="drawing-scroll">
             <svg
@@ -195,10 +200,15 @@
             ></svg>
           </div>
           <p class="drawing-hint">
-            Tap a panel or opening. Use Detail for larger labels; swipe to move across the wall.
+            Fit for the overview · Detail for readable measurements. Swipe across the drawing or
+            select a panel above.
           </p>
         </div>
         <div id="wallWarnings" class="hidden"></div>
+        <div id="drawingReview" class="drawing-review hidden">
+          <span id="drawingReviewStatus" role="status"></span>
+          <button id="editReviewedOpening" type="button">Edit opening</button>
+        </div>
         <nav class="tabs" role="tablist" aria-label="Wall workspace">
           <button
             data-tab="layout"

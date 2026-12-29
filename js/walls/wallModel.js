@@ -8,7 +8,7 @@ export const createWall = (name = 'New wall') => ({
   wallLength: '',
   wallHeight: '',
   panelStopHeight: '',
-  startOffset: '0"',
+  startOffset: '',
   leftEaveHeight: '',
   rightEaveHeight: '',
   ridgeHeight: '',

@@ -94,6 +94,21 @@ export function renderWorkspace(project, wall, history) {
   $('openingsList').innerHTML = openingCards(wall, config, model)
   for (const id of ['wallSvg', 'panelSummary', 'cutList', 'openingReport']) $(id).innerHTML = ''
   show($('drawingEmpty'), !model)
+  show($('drawingInspect'), !!model)
+  show($('drawingReview'), false)
+  delete $('editReviewedOpening').dataset.editOpening
+  $('drawingReviewStatus').textContent = ''
+  const selectedPanel = $('panelJump').value
+  $('panelJump').innerHTML = model
+    ? model.panels
+        .map(
+          (p) =>
+            `<option value="${p.panel}">${String(p.panel).padStart(2, '0')} of ${model.panels.length}</option>`,
+        )
+        .join('')
+    : ''
+  if (model?.panels.some((p) => String(p.panel) === selectedPanel))
+    $('panelJump').value = selectedPanel
   $('drawingEmpty').textContent = result.error || 'Set wall dimensions to see your layout.'
   $('wallWarnings').innerHTML = ''
   show($('wallWarnings'), false)
@@ -105,8 +120,14 @@ export function renderWorkspace(project, wall, history) {
     const count = model.openingAnalysis.filter((o) => o.warnings.length).length
     const overlaps = model.openingAnalysis.some((o) => o.overlapWarnings.length)
     if (count || overlaps) {
-      $('wallWarnings').innerHTML =
-        `<div class="warning">${count ? `${count} opening(s) need jamb clearance review.` : ''}${overlaps ? ' Overlapping openings: review combined cuts before fabrication.' : ''}</div>`
+      const issues = model.openingAnalysis
+        .map((o, i) => ({ i, warnings: [...o.warnings, ...o.overlapWarnings] }))
+        .filter((o) => o.warnings.length)
+      $('wallWarnings').innerHTML = `<div class="warning warning-list">
+        <p><strong>Opening review · ${issues.length} ${issues.length === 1 ? 'opening' : 'openings'}</strong></p>
+        <p>${count ? `${count} opening(s) need jamb clearance review.` : ''}${overlaps ? ' Overlapping openings: review combined cuts before fabrication.' : ''}</p>
+        ${issues.map(({ i, warnings }) => `<button type="button" class="warning-target" data-review-opening="${i}"><span class="warning-name">${String(i + 1).padStart(2, '0')} · ${esc(wall.openings[i].name || 'Opening')}</span><span class="warning-details">${warnings.map(esc).join('<br>')}</span><span class="warning-locate">Locate in drawing ›</span></button>`).join('')}
+      </div>`
       show($('wallWarnings'), true)
     }
   }

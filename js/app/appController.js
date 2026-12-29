@@ -22,6 +22,7 @@ import {
 } from '../ui/workspaceUI.js'
 import { $, show } from '../ui/dom.js'
 import { panelDetails } from '../render/cutListRenderer.js'
+import { renderWall } from '../render/wallRenderer.js'
 import { buildTextSummary } from '../utils/textExport.js'
 import { parseMeasurement } from '../utils/measurementParser.js'
 
@@ -148,29 +149,34 @@ export async function initApp() {
       }),
     )
   }
-  const openProjectEditor = () =>
+  const openProjectEditor = (newJob = false) =>
     editor(
-      projectEditor(project(), (next) => {
-        const coverage = parseMeasurement(next.profile.panelCoverage),
-          spacing = parseMeasurement(next.profile.ribSpacing)
-        if (
-          !Number.isFinite(coverage) ||
-          !Number.isFinite(spacing) ||
-          coverage <= 0 ||
-          spacing <= 0 ||
-          spacing > coverage ||
-          coverage / spacing > 100
-        )
-          throw new Error(
-            'Enter positive coverage and rib spacing; spacing cannot exceed coverage.',
+      projectEditor(
+        project(),
+        (next) => {
+          const coverage = parseMeasurement(next.profile.panelCoverage),
+            spacing = parseMeasurement(next.profile.ribSpacing)
+          if (
+            !Number.isFinite(coverage) ||
+            !Number.isFinite(spacing) ||
+            coverage <= 0 ||
+            spacing <= 0 ||
+            spacing > coverage ||
+            coverage / spacing > 100
           )
-        change(() => Object.assign(project(), next))
-      }),
+            throw new Error(
+              'Enter positive coverage and rib spacing; spacing cannot exceed coverage.',
+            )
+          change(() => Object.assign(project(), next))
+        },
+        newJob,
+      ),
     )
   const inspectPanel = (number) => {
     if (!model) return
     const p = (model.gableCuts || model.panelCuts).find((p) => p.panel === Number(number))
     if (!p) return
+    $('panelJump').value = String(p.panel)
     $('inspectorTitle').textContent = `Panel ${String(p.panel).padStart(2, '0')}`
     $('inspectorBody').innerHTML = panelDetails(p)
     $('inspectorDialog').showModal()
@@ -242,9 +248,9 @@ export async function initApp() {
     history.reset()
     persist()
     navigate('project')
-    openProjectEditor()
+    openProjectEditor(true)
   }
-  $('projectSettingsBtn').onclick = openProjectEditor
+  $('projectSettingsBtn').onclick = () => openProjectEditor()
   $('exportProjectBtn').onclick = () => exportProject(project())
   $('importProjectBtn').onclick = () => $('importProjectInput').click()
   $('importProjectInput').onchange = async () => {
@@ -309,11 +315,59 @@ export async function initApp() {
     toast('Wall deleted. Open a wall and Undo to restore it.')
   })
   $('addOpeningBtn').onclick = () => openOpeningEditor(null)
+  const clearDrawingReview = () => {
+    $('wallSvg')
+      .querySelectorAll('.review-highlight')
+      .forEach((el) => el.classList.remove('review-highlight'))
+    show($('drawingReview'), false)
+    delete $('editReviewedOpening').dataset.editOpening
+    $('drawingReviewStatus').textContent = ''
+  }
   const drawingScale = (detail) => {
     $('wallSvg').classList.toggle('detail-scale', detail)
+    $('wallSvg').parentElement.classList.toggle('detail-scroll', detail)
     $('fitDrawingBtn').setAttribute('aria-pressed', String(!detail))
     $('detailDrawingBtn').setAttribute('aria-pressed', String(detail))
+    clearDrawingReview()
+    if (model) renderWall(model, detail)
+    if (!detail) {
+      $('wallSvg').parentElement.scrollLeft = 0
+      $('wallSvg').parentElement.scrollTop = 0
+    }
   }
+  const reviewOpening = (index) => {
+    const o = wall().openings[index]
+    if (!model || !o) return
+    drawingScale(true)
+    const target = $('wallSvg').querySelector(`[data-opening-index="${index}"]`)
+    if (!target) return
+    target.classList.add('review-highlight')
+    // Keep the selected outline above overlapping opening targets.
+    const outline = target.cloneNode(false)
+    for (const name of ['data-opening-index', 'tabindex', 'role', 'aria-label'])
+      outline.removeAttribute(name)
+    outline.setAttribute('class', 'review-outline')
+    outline.setAttribute('aria-hidden', 'true')
+    $('wallSvg').append(outline)
+    $('drawingReviewStatus').textContent =
+      `Opening ${String(index + 1).padStart(2, '0')} · ${o.name || 'Opening'} highlighted`
+    $('editReviewedOpening').dataset.editOpening = o.id
+    show($('drawingReview'), true)
+    setTab('openings')
+    target.focus?.({ preventScroll: true })
+    target.scrollIntoView?.({ block: 'center', inline: 'center' })
+  }
+  $('inspectPanelBtn').onclick = () => inspectPanel($('panelJump').value)
+  // A detail view is an on-screen inspection, not a changed print layout.
+  window.addEventListener('beforeprint', () => {
+    if (model) renderWall(model, false)
+  })
+  window.addEventListener('afterprint', () => {
+    if (model) {
+      clearDrawingReview()
+      renderWall(model)
+    }
+  })
   $('fitDrawingBtn').onclick = () => drawingScale(false)
   $('detailDrawingBtn').onclick = () => drawingScale(true)
   document.querySelector('.wall-more-actions').addEventListener('click', (e) => {
@@ -338,7 +392,7 @@ export async function initApp() {
     'click',
     guard((e) => {
       const target = e.target.closest(
-        '[data-project],[data-wall],[data-tab],[data-panel],[data-opening-index],[data-edit-opening],[data-delete-opening]',
+        '[data-project],[data-wall],[data-tab],[data-panel],[data-opening-index],[data-review-opening],[data-edit-opening],[data-delete-opening]',
       )
       if (!target) return
       if (target.dataset.project) {
@@ -353,6 +407,8 @@ export async function initApp() {
         setTab('layout')
       } else if (target.dataset.tab) setTab(target.dataset.tab)
       else if (target.dataset.panel) inspectPanel(target.dataset.panel)
+      else if (target.dataset.reviewOpening != null)
+        reviewOpening(Number(target.dataset.reviewOpening))
       else if (target.dataset.openingIndex != null)
         openOpeningEditor(wall().openings[Number(target.dataset.openingIndex)].id)
       else if (target.dataset.editOpening) openOpeningEditor(target.dataset.editOpening)

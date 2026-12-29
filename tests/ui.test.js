@@ -70,6 +70,8 @@ test('migrate → open wall → edit opening → delete → undo → reload; mul
   assert.equal(document.querySelectorAll('.svg-hit[data-panel]').length, 20)
   click('addOpeningBtn')
   $('openingStart').value = '6"'
+  $('openingWidth').value = '36"'
+  $('openingHeight').value = '84"'
   save()
   assert.equal(app.getWorkspace().projects[0].walls[0].openings.length, 1)
   document.querySelector('.cut-row[data-panel="1"]').click()
@@ -445,6 +447,187 @@ test('overlap warnings appear in the wall, opening report, panel inspector and c
   assert.doesNotMatch($('wallWarnings').textContent, /Overlapping openings/)
   assert.doesNotMatch($('openingReport').textContent, /Overlaps opening/)
   assert.doesNotMatch($('cutList').textContent, /overlap warning/)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('new-job and opening measurement fields start empty; explicit inputs and defaults are retained', async () => {
+  const dom = setup()
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(saved))
+  const app = await initApp()
+  const original = app.getWorkspace().projects[0]
+  click('newProjectBtn')
+  assert.equal($('jobName').value, '')
+  assert.equal($('panelCoverage').value, '')
+  assert.equal($('ribSpacing').value, '')
+  assert.match($('panelCoverage').placeholder, /36/)
+  assert.match($('ribSpacing').placeholder, /12/)
+  $('jobName').value = 'Blank fields'
+  save()
+  const project = () =>
+    app.getWorkspace().projects.find((p) => p.details.jobName === 'Blank fields')
+  assert.equal(project().profile.panelCoverage, '36"')
+  assert.equal(project().profile.ribSpacing, '12"')
+  click('projectSettingsBtn')
+  assert.equal($('panelCoverage').value, '36"')
+  assert.equal($('ribSpacing').value, '12"')
+  click('cancelEditorBtn')
+  document.querySelector('[data-wall]').click()
+  click('editWallBtn')
+  assert.equal($('wallLength').value, '')
+  assert.equal($('wallHeight').value, '')
+  assert.equal($('startOffset').value, '')
+  $('wallLength').value = "50'"
+  $('wallHeight').value = "16'"
+  save()
+  assert.equal(document.querySelectorAll('.cut-row').length, 17)
+  click('editWallBtn')
+  assert.equal($('wallLength').value, "50'")
+  assert.equal($('wallHeight').value, "16'")
+  click('cancelEditorBtn')
+  click('addOpeningBtn')
+  for (const id of ['openingStart', 'openingWidth', 'openingBottom', 'openingHeight'])
+    assert.equal($(id).value, '')
+  save()
+  assert.equal(project().walls[0].openings.length, 0)
+  $('openingStart').value = '6"'
+  $('openingWidth').value = '36"'
+  $('openingHeight').value = '84"'
+  save()
+  assert.equal(project().walls[0].openings[0].bottom, 0)
+  document.querySelector('[data-edit-opening]').click()
+  assert.equal($('openingStart').value, '6"')
+  assert.equal($('openingWidth').value, "3'")
+  assert.equal($('openingHeight').value, "7'")
+  click('cancelEditorBtn')
+  assert.deepEqual(
+    app.getWorkspace().projects.find((p) => p.id === original.id),
+    original,
+  )
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('Detail expands the coordinate space, labels, and hit targets; selector reaches last rip, print restores Fit', async () => {
+  const dom = setup()
+  const fixture = structuredClone(saved)
+  fixture.walls[0].wallLength = "50'"
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  const before = app.getWorkspace()
+  const svg = $('wallSvg')
+  const fit = svg.getAttribute('viewBox')
+  const panelWidth = () => {
+    const points = svg
+      .querySelector('[data-panel="1"]')
+      .getAttribute('points')
+      .split(' ')
+      .map((p) => Number(p.split(',')[0]))
+    return Math.max(...points) - Math.min(...points)
+  }
+  const fitPanelWidth = panelWidth()
+  const fitLabels = svg.querySelectorAll('.panel-width').length
+  click('detailDrawingBtn')
+  assert.equal(svg.classList.contains('detail-scale'), true)
+  assert.ok(Number(svg.getAttribute('viewBox').split(' ')[2]) > 1800)
+  assert.ok(panelWidth() >= 111)
+  assert.ok(panelWidth() > fitPanelWidth * 2)
+  assert.ok(svg.querySelectorAll('.panel-width').length >= fitLabels)
+  assert.equal($('panelJump').options.length, 17)
+  $('panelJump').value = '17'
+  click('inspectPanelBtn')
+  assert.equal($('inspectorTitle').textContent, 'Panel 17')
+  assert.match($('inspectorBody').textContent, /Finished width2'/)
+  click('closeInspectorBtn')
+  window.dispatchEvent(new Event('beforeprint'))
+  assert.equal(svg.getAttribute('viewBox'), fit)
+  window.dispatchEvent(new Event('afterprint'))
+  assert.ok(Number(svg.getAttribute('viewBox').split(' ')[2]) > 1800)
+  click('fitDrawingBtn')
+  assert.equal(svg.getAttribute('viewBox'), fit)
+  assert.deepEqual(app.getWorkspace(), before)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('opening review buttons locate the intended overlapping opening without altering geometry', async () => {
+  const dom = setup()
+  const fixture = structuredClone(saved)
+  fixture.walls[0].wallLength = "50'"
+  fixture.walls[0].openings = [
+    { id: 'a', name: 'Door <A>', start: 2.5, width: 36, bottom: 0, height: 84 },
+    { id: 'b', name: 'Roll-up', start: 30, width: 36, bottom: 0, height: 84 },
+  ]
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  const before = app.getWorkspace()
+  assert.equal($('wallWarnings').querySelectorAll('[data-review-opening]').length, 2)
+  assert.match($('wallWarnings').textContent, /Door <A>/)
+  assert.match($('wallWarnings').textContent, /Left jamb is 2 1\/2"/)
+  assert.match($('wallWarnings').textContent, /Overlaps opening 2/)
+  document.querySelector('[data-review-opening="1"]').click()
+  assert.ok($('wallSvg').classList.contains('detail-scale'))
+  assert.ok(
+    $('wallSvg').querySelector('[data-opening-index="1"]').classList.contains('review-highlight'),
+  )
+  assert.equal($('wallSvg').querySelectorAll('.review-outline').length, 1)
+  assert.match($('drawingReviewStatus').textContent, /Opening 02 · Roll-up/)
+  assert.ok(!$('openingsTab').classList.contains('hidden'))
+  click('editReviewedOpening')
+  assert.equal($('openingName').value, 'Roll-up')
+  click('cancelEditorBtn')
+  assert.deepEqual(app.getWorkspace(), before)
+  document.querySelector('[data-review-opening="0"]').click()
+  assert.ok(
+    $('wallSvg').querySelector('[data-opening-index="0"]').classList.contains('review-highlight'),
+  )
+  assert.equal($('wallSvg').querySelectorAll('.review-outline').length, 1)
+  click('fitDrawingBtn')
+  assert.ok($('drawingReview').classList.contains('hidden'))
+  assert.equal($('wallSvg').querySelectorAll('.review-outline').length, 0)
+  await app.whenSaved()
+  app.storage.close()
+  dom.window.close()
+})
+
+test('Detail restores readable full-width panel labels on a long wall and preserves sloped targets', async () => {
+  const dom = setup()
+  const fixture = structuredClone(saved)
+  fixture.walls[0].wallLength = "200'"
+  fixture.walls[1].wallType = 'gable'
+  fixture.walls[1].wallLength = "50'"
+  fixture.walls[1].leftEaveHeight = "16'"
+  fixture.walls[1].rightEaveHeight = "16'"
+  fixture.walls[1].ridgeHeight = "20'"
+  fixture.walls[1].openings = [
+    { id: 'ridge-door', name: 'Door', start: 42, width: 36, bottom: 0, height: 84 },
+  ]
+  localStorage.setItem(OLD_PROJECT_KEY, JSON.stringify(fixture))
+  const app = await initApp()
+  document.querySelector('[data-project]').click()
+  document.querySelector('[data-wall]').click()
+  const svg = $('wallSvg')
+  const countFit = svg.querySelectorAll('.panel-width').length
+  assert.equal(countFit, 0)
+  click('detailDrawingBtn')
+  assert.ok(svg.querySelectorAll('.panel-width').length >= 66)
+  assert.equal($('panelJump').options.length, 67)
+  click('backProjectBtn')
+  document.querySelectorAll('[data-wall]')[1].click()
+  assert.ok(svg.classList.contains('detail-scale'))
+  assert.equal(svg.querySelectorAll('.svg-hit[data-panel]').length, 17)
+  const ridgeTarget = svg.querySelectorAll('.svg-hit[data-panel]')[8]
+  assert.equal(ridgeTarget.getAttribute('points').split(' ').length, 5)
+  const opening = svg.querySelector('[data-opening-index="0"]')
+  assert.ok(Number(opening.getAttribute('width')) >= 112)
+  assert.equal(svg.querySelectorAll('.ridge-label').length, 1)
   await app.whenSaved()
   app.storage.close()
   dom.window.close()

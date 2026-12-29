@@ -1376,3 +1376,241 @@ svg text {
     display: none;
   }
 }
+
+/* CUT SHEET: finished width first, stop heights and warnings below. */
+.cut-sheet .cut-row {
+  grid-template-columns: minmax(40px, auto) minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  min-width: 0;
+}
+.cut-sheet .cut-index {
+  color: var(--ink);
+}
+.cut-width {
+  color: var(--ink);
+  font:
+    700 23px ui-monospace,
+    monospace;
+  line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cut-width small,
+.cut-sheet .cut-height small {
+  display: block;
+  color: var(--muted);
+  font:
+    500 11px/1.25 ui-monospace,
+    monospace;
+  margin: 0 0 2px;
+}
+.cut-sheet .cut-height small:last-child {
+  margin: 2px 0 0;
+}
+.cut-kind {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font:
+    600 12px ui-monospace,
+    monospace;
+  color: var(--ink);
+}
+.cut-row.is-rip .cut-kind {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.cut-stops {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cut-stops.single-stop {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cut-sheet .cut-height {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cut-sheet .cut-note {
+  color: var(--ink);
+  font-size: 12px;
+}
+.cut-overlap {
+  grid-column: 2 / -1;
+  color: var(--ink);
+  font:
+    700 12px/1.35 ui-monospace,
+    monospace;
+}
+@media (max-width: 600px) {
+  .cut-sheet .cut-row {
+    column-gap: 8px;
+  }
+  .cut-width {
+    font-size: 22px;
+  }
+  .cut-sheet .cut-height {
+    font-size: 18px;
+  }
+}
+@media print {
+  .cut-width {
+    font-size: 18px;
+  }
+  .cut-sheet .cut-height {
+    font-size: 15px;
+  }
+  .cut-sheet .cut-note,
+  .cut-overlap {
+    font-size: 11px;
+  }
+  .cut-row.is-rip .cut-kind {
+    border-color: black;
+    background: white;
+  }
+}
+
+/* Field inspection: Fit stays an overview; Detail uses its true drawing size. */
+#wallSvg.detail-scale:not(:empty) {
+  width: max(100%, var(--drawing-detail-width, 960px));
+  min-width: var(--drawing-detail-width, 960px);
+}
+.drawing-scroll.detail-scroll {
+  max-height: min(65vh, 700px);
+  overflow: auto;
+}
+#wallSvg.detail-scale .panel-label,
+#wallSvg.detail-scale .object-label {
+  font-size: 16px;
+}
+#wallSvg.detail-scale .dimension-text,
+#wallSvg.detail-scale .panel-width {
+  font-size: 14px;
+}
+#wallSvg.detail-scale .legend-text,
+#wallSvg.detail-scale .direction-text {
+  font-size: 12px;
+}
+#wallSvg.detail-scale .eave-label {
+  display: inline;
+}
+.drawing-inspect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.drawing-inspect label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.drawing-inspect select {
+  flex: 1;
+  min-width: 0;
+  max-width: 180px;
+  min-height: 44px;
+}
+.drawing-inspect button {
+  min-height: 44px;
+}
+.warning-list p {
+  margin: 0 0 8px;
+}
+.warning-target {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+  background: var(--surface);
+  border-color: var(--warn);
+  color: var(--ink);
+  padding: 10px 12px;
+}
+.warning-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.warning-details,
+.warning-locate {
+  font-size: 12px;
+  font-weight: 400;
+}
+.warning-locate {
+  color: var(--blue);
+  font-weight: 600;
+}
+.review-highlight {
+  fill: var(--blue-soft);
+  fill-opacity: 0.42;
+  stroke: var(--blue);
+  stroke-width: 3;
+}
+.review-outline {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 4;
+  stroke-dasharray: 8 3;
+  pointer-events: none;
+}
+.drawing-review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  background: var(--blue-soft);
+  border-radius: 9px;
+  margin: 8px 0;
+}
+.drawing-review span {
+  flex: 1 1 140px;
+}
+@media print {
+  .drawing-inspect,
+  .drawing-review,
+  .warning-locate,
+  .review-outline {
+    display: none !important;
+  }
+  .drawing-scroll.detail-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  #wallSvg.detail-scale:not(:empty) {
+    width: 100%;
+    min-width: 0;
+  }
+  #wallSvg.detail-scale .panel-label,
+  #wallSvg.detail-scale .object-label {
+    font-size: 13px;
+  }
+  #wallSvg.detail-scale .dimension-text {
+    font-size: 10px;
+  }
+  #wallSvg.detail-scale .panel-width {
+    font-size: 8px;
+  }
+  #wallSvg.detail-scale .legend-text {
+    font-size: 9px;
+  }
+  #wallSvg.detail-scale .direction-text {
+    font-size: 10px;
+  }
+  #wallSvg.detail-scale .eave-label {
+    display: none;
+  }
+  .warning-target {
+    break-inside: avoid;
+    margin: 4px 0;
+    padding: 6px;
+    border: 0;
+    background: transparent;
+  }
+}

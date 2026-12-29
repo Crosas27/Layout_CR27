@@ -7,7 +7,7 @@ export function openingEditor(opening, apply) {
   const o = opening || { name: 'Walk door', start: 0, width: 36, bottom: 0, height: 84 }
   return {
     title: opening ? 'Edit opening' : 'Add opening',
-    fields: `<div class="field-grid">${field('openingName', 'Name / type', o.name, { full: true })}${field('openingStart', 'Start from outside corner', fmt(o.start), { measure: true })}${field('openingWidth', 'Width', fmt(o.width), { measure: true })}${field('openingBottom', 'Sill / bottom', fmt(o.bottom), { measure: true })}${field('openingHeight', 'Height', fmt(o.height), { measure: true })}</div><p class="muted">Jamb clearance is checked at 6″ from rib centers. Overlapping openings are allowed and flagged.</p>`,
+    fields: `<div class="field-grid">${field('openingName', 'Name / type', o.name, { full: true })}${field('openingStart', 'Start from outside corner', opening ? fmt(o.start) : '', { measure: true, placeholder: 'e.g. 6″' })}${field('openingWidth', 'Width', opening ? fmt(o.width) : '', { measure: true, placeholder: 'e.g. 36″' })}${field('openingBottom', 'Sill / bottom', opening ? fmt(o.bottom) : '', { measure: true, placeholder: 'Blank = 0″' })}${field('openingHeight', 'Height', opening ? fmt(o.height) : '', { measure: true, placeholder: 'e.g. 7′' })}</div><p class="muted">Jamb clearance is checked at 6″ from rib centers. Overlapping openings are allowed and flagged.</p>`,
     save(data) {
       const next = { name: String(data.get('openingName')).trim() || 'Opening' }
       for (const [k, field] of [
@@ -19,7 +19,12 @@ export function openingEditor(opening, apply) {
         const entered = data.get(field)
         // The field shows tape-measure precision; a name-only edit must not
         // replace a more precise imported/calculated value with its label.
-        next[k] = opening && entered === fmt(o[k]) ? o[k] : parseMeasurement(entered)
+        next[k] =
+          opening && entered === fmt(o[k])
+            ? o[k]
+            : !opening && k === 'bottom' && !String(entered).trim()
+              ? 0
+              : parseMeasurement(entered)
       }
       apply(next)
     },

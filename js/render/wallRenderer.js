@@ -35,7 +35,7 @@ function svgDefs() {
 
 // ---- Legend ----
 
-function buildLegend(parts, x, y) {
+function buildLegend(parts, x, y, detail = false) {
   const sw = 14
   const gap = 6
   let cx = x
@@ -43,17 +43,17 @@ function buildLegend(parts, x, y) {
   parts.push(rect(cx, y, sw, sw, 'panel-full'))
   cx += sw + gap
   parts.push(text(cx, y + 12, 'Full Panel', 'legend-text', 'start'))
-  cx += 68
+  cx += detail ? 98 : 68
 
   parts.push(rect(cx, y, sw, sw, 'panel-cut'))
   cx += sw + gap
   parts.push(text(cx, y + 12, 'Cut Panel', 'legend-text', 'start'))
-  cx += 62
+  cx += detail ? 94 : 62
 
   parts.push(rect(cx, y, sw, sw, 'opening-box'))
   cx += sw + gap
   parts.push(text(cx, y + 12, 'Opening', 'legend-text', 'start'))
-  cx += 58
+  cx += detail ? 80 : 58
 
   parts.push(rect(cx, y, sw, sw, 'panel-cut-zone'))
   cx += sw + gap
@@ -79,43 +79,40 @@ function buildDirectionArrow(parts, wallX, wallRight, y) {
 
 // ---- Public entry point ----
 
-export function renderWall(model) {
+export function renderWall(
+  model,
+  detail = document.getElementById('wallSvg')?.classList.contains('detail-scale'),
+) {
   const svg = document.getElementById('wallSvg')
   if (!svg || !model?.wallLength) return
 
-  const width = 960
+  const sloped = model.wallType === 'gable' || model.wallType === 'singleSlope'
+  const baseHeight = sloped ? 500 : 340
+  const maxHeight = sloped
+    ? Math.max(model.leftEaveHeight, model.ridgeHeight, model.rightEaveHeight)
+    : model.wallHeight
+  // In Detail, target ~112 CSS px per full-width panel. Both axes grow
+  // proportionally so actual geometry and the interactive hit regions agree.
+  // Keep the SVG bounded for unusually large/custom walls.
+  const scale = Math.min(112 / model.panelCoverage, 11860 / model.wallLength, 11840 / maxHeight)
+  const width = detail ? Math.max(520, Math.ceil(model.wallLength * scale) + 140) : 960
+  const height = detail ? Math.max(baseHeight, Math.ceil(maxHeight * scale) + 160) : baseHeight
+  svg.style.setProperty('--drawing-detail-width', `${width}px`)
   const parts = [svgDefs()]
 
-  if (model.wallType === 'gable' || model.wallType === 'singleSlope') {
-    const height = 500
-    buildGable(parts, model, width, height)
-    buildLegend(parts, 24, height - 24)
-
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
-    svg.setAttribute('width', '100%')
-    svg.setAttribute('height', height)
-  } else {
-    const height = 340
-    buildSidewall(parts, model, width, height)
-    buildLegend(parts, 24, height - 24)
-
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
-    svg.setAttribute('width', '100%')
-    svg.setAttribute('height', height)
-  }
-
-  addObjectTargets(
-    parts,
-    model,
-    width,
-    model.wallType === 'gable' || model.wallType === 'singleSlope' ? 500 : 340,
-  )
+  if (sloped) buildGable(parts, model, width, height, detail)
+  else buildSidewall(parts, model, width, height, detail)
+  buildLegend(parts, 24, height - 24, detail)
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
+  svg.setAttribute('width', '100%')
+  svg.setAttribute('height', height)
+  addObjectTargets(parts, model, width, height)
   svg.innerHTML = parts.join('')
 }
 
 // ---- Sidewall ----
 
-function buildSidewall(parts, model, width, height) {
+function buildSidewall(parts, model, width, height, detail = false) {
   const padX = 70
   const topPad = 80
   const botPad = 80
@@ -148,7 +145,7 @@ function buildSidewall(parts, model, width, height) {
     const panelHeight = model.panelStopHeight * scale
     parts.push(rect(x, baseY - panelHeight, w, panelHeight, cut ? 'panel-cut' : 'panel-full'))
 
-    if (w >= 22) {
+    if (w >= (detail ? 62 : 22)) {
       parts.push(text(x + w / 2, wallY + wallH / 2, String(i + 1), 'panel-label'))
       parts.push(
         text(
@@ -225,7 +222,7 @@ function buildSidewall(parts, model, width, height) {
     const x = wallX + pos * scale
     parts.push(line(x, markLineY - 6, x, markLineY + 6, 'tick'))
   })
-  buildTopLabels(parts, model, wallX, wallRight, markLineY, scale)
+  buildTopLabels(parts, model, wallX, wallRight, markLineY, scale, detail)
 
   parts.push(line(wallX - 12, wallY, wallX - 12, baseY, 'dimension-line'))
   parts.push(line(wallX - 18, wallY, wallX - 6, wallY, 'tick'))
@@ -253,7 +250,7 @@ function buildSidewall(parts, model, width, height) {
 
 // ---- Gable ----
 
-function buildGable(parts, model, width, height) {
+function buildGable(parts, model, width, height, detail = false) {
   const padX = 70
   const topPad = 90
   const botPad = 70
@@ -287,7 +284,7 @@ function buildGable(parts, model, width, height) {
     const x = wallX + pos * scale
     parts.push(line(x, markLineY - 6, x, markLineY + 6, 'tick'))
   })
-  buildTopLabels(parts, model, wallX, wallRight, markLineY, scale)
+  buildTopLabels(parts, model, wallX, wallRight, markLineY, scale, detail)
 
   parts.push(line(wallX, baseY, wallRight, baseY, 'dimension-line'))
 
@@ -331,7 +328,7 @@ function buildGable(parts, model, width, height) {
     const x = wallX + (panel.start + panel.width / 2) * scale
     const w = panel.width * scale
 
-    if (w >= 22) {
+    if (w >= (detail ? 62 : 22)) {
       parts.push(text(x, baseY - 14, String(panel.panel), 'panel-label'))
       parts.push(text(x, baseY - 2, formatToField(panel.width), 'dimension-text panel-width'))
     }
@@ -489,7 +486,7 @@ function buildGable(parts, model, width, height) {
     const highH = Math.max(panel.leftHeight, panel.rightHeight)
     const topY = baseY - highH * scale
 
-    if (!panel.ridgePanel && midX - lastLabelX < 60) return
+    if (!panel.ridgePanel && midX - lastLabelX < (detail ? 135 : 60)) return
 
     const offset = panel.ridgePanel ? 30 : 16
     const label = `${formatToField(panel.leftHeight)} → ${formatToField(panel.rightHeight)}`
@@ -510,10 +507,10 @@ function buildGable(parts, model, width, height) {
 
 // ---- Shared: top label row ----
 
-function buildTopLabels(parts, model, wallX, wallRight, markLineY, scale) {
+function buildTopLabels(parts, model, wallX, wallRight, markLineY, scale, detail) {
   const positions = [0, ...model.seams, model.wallLength]
 
-  const minSpacing = 54
+  const minSpacing = detail ? 92 : 54
   let lastX = -Infinity
 
   positions.forEach((pos, i) => {
